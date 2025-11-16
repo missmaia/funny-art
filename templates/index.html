@@ -44,11 +44,72 @@
         <div id="result" class="result" style="display: none;">
             <h2>Your Funny Art!</h2>
             <p id="model-used"></p>
+            <p id="saved-message" class="saved-message"></p>
             <img id="generated-image" src="" alt="Generated art">
-            <a id="download-link" href="" target="_blank" class="download-btn">Open Full Size</a>
+            <div class="button-group">
+                <a id="download-link" href="" target="_blank" class="download-btn">Open Full Size</a>
+                <a id="save-button" href="" download class="save-btn">Save to Computer</a>
+            </div>
         </div>
 
         <div id="error" class="error" style="display: none;"></div>
+
+        <!-- VIDEO GENERATION SECTION -->
+        <h1 style="margin-top: 50px;">🎬 Funny Video Generator 🎬</h1>
+        <p class="subtitle">Create silly AI videos! (Shorter & lower quality = save money!)</p>
+
+        <div class="card">
+            <h2>Video Settings (Save Money!)</h2>
+            <div class="video-settings">
+                <div class="setting">
+                    <label>Duration:</label>
+                    <select id="video-duration">
+                        <option value="5">5 seconds (Cheaper!)</option>
+                        <option value="8">8 seconds (2x cost)</option>
+                    </select>
+                </div>
+                <div class="setting">
+                    <label>Quality:</label>
+                    <select id="video-resolution">
+                        <option value="360">360p (Cheapest!)</option>
+                        <option value="540" selected>540p (Good & Cheap)</option>
+                        <option value="720">720p (More $$)</option>
+                        <option value="1080">1080p (Most $$)</option>
+                    </select>
+                </div>
+            </div>
+            <p class="cost-estimate">Estimated cost: ~$0.003-0.45 per video</p>
+        </div>
+
+        <div class="card">
+            <h2>Describe Your Funny Video</h2>
+            <textarea
+                id="video-prompt"
+                placeholder="Example: a penguin dancing on the moon, a cat flying through space..."
+                rows="3"
+            ></textarea>
+
+            <button id="generate-video-btn" class="generate-btn">
+                🎬 Generate Video 🎬
+            </button>
+        </div>
+
+        <div id="video-loading" class="loading" style="display: none;">
+            <div class="spinner"></div>
+            <p>Creating your funny video... This takes 30-60 seconds!</p>
+        </div>
+
+        <div id="video-result" class="result" style="display: none;">
+            <h2>Your Funny Video!</h2>
+            <p id="video-saved-message" class="saved-message"></p>
+            <video id="generated-video" controls style="max-width: 100%; border-radius: 15px; margin: 20px 0;"></video>
+            <div class="button-group">
+                <a id="video-download-link" href="" target="_blank" class="download-btn">Open Full Size</a>
+                <a id="video-save-button" href="" download class="save-btn">Save to Computer</a>
+            </div>
+        </div>
+
+        <div id="video-error" class="error" style="display: none;"></div>
     </div>
 
     <script>
@@ -109,7 +170,7 @@
                 if (data.error) {
                     showError(data.error);
                 } else {
-                    showResult(data.image_url, data.model);
+                    showResult(data.image_url, data.model, data.saved_to);
                 }
 
             } catch (error) {
@@ -120,10 +181,25 @@
             }
         });
 
-        function showResult(imageUrl, modelName) {
+        function showResult(imageUrl, modelName, savedTo) {
             document.getElementById('generated-image').src = imageUrl;
             document.getElementById('download-link').href = imageUrl;
+
+            // Set up save button with a nice filename
+            const timestamp = new Date().toISOString().slice(0,10);
+            const filename = `funny-art-${timestamp}.png`;
+            document.getElementById('save-button').href = imageUrl;
+            document.getElementById('save-button').download = filename;
+
             document.getElementById('model-used').textContent = `Created with: ${modelName}`;
+
+            // Show saved message
+            if (savedTo) {
+                document.getElementById('saved-message').textContent = `✅ Auto-saved to: ${savedTo}`;
+            } else {
+                document.getElementById('saved-message').textContent = '';
+            }
+
             document.getElementById('result').style.display = 'block';
         }
 
@@ -139,6 +215,85 @@
                 document.getElementById('generate-btn').click();
             }
         });
+
+        // VIDEO GENERATION
+        document.getElementById('generate-video-btn').addEventListener('click', async function() {
+            const prompt = document.getElementById('video-prompt').value.trim();
+            const duration = document.getElementById('video-duration').value;
+            const resolution = document.getElementById('video-resolution').value;
+
+            // Hide previous results and errors
+            document.getElementById('video-result').style.display = 'none';
+            document.getElementById('video-error').style.display = 'none';
+
+            // Check if prompt is filled in
+            if (!prompt) {
+                showVideoError('Please describe what video you want to create!');
+                return;
+            }
+
+            // Show loading
+            document.getElementById('video-loading').style.display = 'block';
+            this.disabled = true;
+
+            try {
+                // Send request to server
+                const response = await fetch('/generate-video', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        prompt: prompt,
+                        duration: duration,
+                        resolution: resolution
+                    })
+                });
+
+                const data = await response.json();
+
+                // Hide loading
+                document.getElementById('video-loading').style.display = 'none';
+                this.disabled = false;
+
+                if (data.error) {
+                    showVideoError(data.error);
+                } else {
+                    showVideoResult(data.video_url, data.saved_to);
+                }
+
+            } catch (error) {
+                document.getElementById('video-loading').style.display = 'none';
+                this.disabled = false;
+                showVideoError('Something went wrong! Please try again.');
+                console.error(error);
+            }
+        });
+
+        function showVideoResult(videoUrl, savedTo) {
+            document.getElementById('generated-video').src = videoUrl;
+            document.getElementById('video-download-link').href = videoUrl;
+
+            // Set up save button
+            const timestamp = new Date().toISOString().slice(0,10);
+            const filename = `funny-video-${timestamp}.mp4`;
+            document.getElementById('video-save-button').href = videoUrl;
+            document.getElementById('video-save-button').download = filename;
+
+            // Show saved message
+            if (savedTo) {
+                document.getElementById('video-saved-message').textContent = `✅ Auto-saved to: ${savedTo}`;
+            } else {
+                document.getElementById('video-saved-message').textContent = '';
+            }
+
+            document.getElementById('video-result').style.display = 'block';
+        }
+
+        function showVideoError(message) {
+            document.getElementById('video-error').textContent = message;
+            document.getElementById('video-error').style.display = 'block';
+        }
     </script>
 </body>
 </html>
