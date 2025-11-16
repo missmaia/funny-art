@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Funny Art Generator</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <h1>🎨 Funny Art Generator 🎨</h1>
+        <p class="subtitle">Create funny art with AI!</p>
+
+        <div class="card">
+            <h2>Choose Your AI Model</h2>
+            <div class="model-buttons">
+                {% for key, model in models.items() %}
+                <button class="model-btn" data-model="{{ key }}">
+                    <div class="model-name">{{ model.name }}</div>
+                    <div class="model-cost">{{ model.cost }} per image</div>
+                </button>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Describe Your Funny Art</h2>
+            <textarea
+                id="prompt"
+                placeholder="Example: a penguin teaching math to aliens, a cat wearing sunglasses on a skateboard..."
+                rows="4"
+            ></textarea>
+
+            <button id="generate-btn" class="generate-btn">
+                ✨ Generate Art ✨
+            </button>
+        </div>
+
+        <div id="loading" class="loading" style="display: none;">
+            <div class="spinner"></div>
+            <p>Creating your funny art... This might take a few seconds!</p>
+        </div>
+
+        <div id="result" class="result" style="display: none;">
+            <h2>Your Funny Art!</h2>
+            <p id="model-used"></p>
+            <img id="generated-image" src="" alt="Generated art">
+            <a id="download-link" href="" target="_blank" class="download-btn">Open Full Size</a>
+        </div>
+
+        <div id="error" class="error" style="display: none;"></div>
+    </div>
+
+    <script>
+        let selectedModel = 'lightning'; // Default to the fastest one
+
+        // Handle model selection
+        document.querySelectorAll('.model-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                // Remove active class from all buttons
+                document.querySelectorAll('.model-btn').forEach(b => b.classList.remove('active'));
+                // Add active class to clicked button
+                this.classList.add('active');
+                // Save the selected model
+                selectedModel = this.dataset.model;
+            });
+        });
+
+        // Set default selected model
+        document.querySelector('.model-btn[data-model="lightning"]').classList.add('active');
+
+        // Handle generate button
+        document.getElementById('generate-btn').addEventListener('click', async function() {
+            const prompt = document.getElementById('prompt').value.trim();
+
+            // Hide previous results and errors
+            document.getElementById('result').style.display = 'none';
+            document.getElementById('error').style.display = 'none';
+
+            // Check if prompt is filled in
+            if (!prompt) {
+                showError('Please describe what art you want to create!');
+                return;
+            }
+
+            // Show loading
+            document.getElementById('loading').style.display = 'block';
+            this.disabled = true;
+
+            try {
+                // Send request to server
+                const response = await fetch('/generate', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        prompt: prompt,
+                        model: selectedModel
+                    })
+                });
+
+                const data = await response.json();
+
+                // Hide loading
+                document.getElementById('loading').style.display = 'none';
+                this.disabled = false;
+
+                if (data.error) {
+                    showError(data.error);
+                } else {
+                    showResult(data.image_url, data.model);
+                }
+
+            } catch (error) {
+                document.getElementById('loading').style.display = 'none';
+                this.disabled = false;
+                showError('Something went wrong! Please try again.');
+                console.error(error);
+            }
+        });
+
+        function showResult(imageUrl, modelName) {
+            document.getElementById('generated-image').src = imageUrl;
+            document.getElementById('download-link').href = imageUrl;
+            document.getElementById('model-used').textContent = `Created with: ${modelName}`;
+            document.getElementById('result').style.display = 'block';
+        }
+
+        function showError(message) {
+            document.getElementById('error').textContent = message;
+            document.getElementById('error').style.display = 'block';
+        }
+
+        // Allow Enter key in textarea to add new line, not submit
+        document.getElementById('prompt').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                document.getElementById('generate-btn').click();
+            }
+        });
+    </script>
+</body>
+</html>
